@@ -58,28 +58,63 @@
         .control-group {
             margin-bottom: 14px;
         }
+        .row-2 {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
         label {
             display: block;
             font-weight: 600;
             margin-bottom: 6px;
-            font-size: 0.95rem;
+            font-size: 0.92rem;
         }
         input[type="file"], select, input[type="text"] {
             width: 100%;
-            padding: 12px;
+            padding: 11px;
             border: 1px solid #dcdde1;
             border-radius: 10px;
-            font-size: 1rem;
+            font-size: 0.95rem;
             box-sizing: border-box;
             background: #fff;
         }
-        canvas {
-            width: 100%;
-            height: auto;
-            border: 1px dashed #bdc3c7;
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: #f8f5fa;
+            padding: 12px;
             border-radius: 10px;
+            border: 1px solid #e8daef;
+            margin-bottom: 14px;
+            cursor: pointer;
+        }
+        .checkbox-group input {
+            width: 20px;
+            height: 20px;
+            accent-color: var(--primary);
+            margin: 0;
+        }
+        .checkbox-group span {
+            font-size: 0.92rem;
+            font-weight: 600;
+            color: #4a235a;
+        }
+        .canvas-wrapper {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: #f4f6f7;
+            border-radius: 12px;
+            padding: 12px;
             margin-top: 8px;
-            background: #fafafa;
+        }
+        canvas {
+            max-width: 100%;
+            max-height: 320px;
+            border: 2px dashed #8e44ad88;
+            border-radius: 8px;
+            background: #ffffff;
         }
         button {
             width: 100%;
@@ -103,9 +138,20 @@
         }
         .info {
             font-size: 0.85rem;
-            color: #7f8c8d;
+            color: #34495e;
             text-align: center;
             margin-top: 10px;
+            line-height: 1.4;
+        }
+        .hoop-note {
+            font-size: 0.8rem;
+            color: #1e8449;
+            background: #eafaf1;
+            padding: 6px 10px;
+            border-radius: 8px;
+            margin-top: 8px;
+            text-align: center;
+            display: none;
         }
     </style>
 </head>
@@ -125,43 +171,77 @@
         <input type="file" id="imageInput" accept="image/*">
     </div>
 
-    <div class="control-group">
-        <label for="hoopSize">2. Larghezza massima (Telaio Brother V3)</label>
-        <select id="hoopSize">
-            <option value="100">10 cm (Telaio 100x100 mm)</option>
-            <option value="130" selected>13 cm (Telaio 130x180 mm)</option>
-            <option value="180">18 cm (Telaio grande 180x300 mm)</option>
-        </select>
+    <div class="row-2">
+        <div class="control-group">
+            <label for="hoopSize">2. Telaio Brother V3</label>
+            <select id="hoopSize">
+                <option value="100x100">100 x 100 mm</option>
+                <option value="130x180" selected>130 x 180 mm</option>
+                <option value="180x300">180 x 300 mm</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label for="colorCount">3. Numero fili</label>
+            <select id="colorCount">
+                <option value="1">1 Colore</option>
+                <option value="3" selected>3 Colori</option>
+                <option value="5">5 Colori</option>
+                <option value="8">8 Colori</option>
+            </select>
+        </div>
     </div>
 
-    <div class="control-group">
-        <label for="colorCount">3. Numero di fili (Colori)</label>
-        <select id="colorCount">
-            <option value="1">1 Colore (Monocromatico)</option>
-            <option value="3" selected>3 Colori</option>
-            <option value="5">5 Colori</option>
-            <option value="8">8 Colori</option>
-        </select>
+    <div class="row-2">
+        <div class="control-group">
+            <label for="stitchMode">4. Tipo di punto</label>
+            <select id="stitchMode">
+                <option value="fill" selected>Riempimento Pieno</option>
+                <option value="outline">Solo Contorno (Filza)</option>
+                <option value="both">Pieno + Contorno</option>
+            </select>
+        </div>
+
+        <div class="control-group">
+            <label for="densityLevel">5. Densità punti</label>
+            <select id="densityLevel">
+                <option value="light">Leggera (Tessuti fini)</option>
+                <option value="normal" selected>Standard</option>
+                <option value="dense">Fitta (Coprente)</option>
+            </select>
+        </div>
     </div>
 
-    <canvas id="previewCanvas" width="300" height="300"></canvas>
-    <div id="stitchStats" class="info">Carica un'immagine per vedere l'anteprima</div>
+    <label class="checkbox-group" for="underlayCheck">
+        <input type="checkbox" id="underlayCheck" checked>
+        <span>Attiva Sottopunto (Underlay) anti-arricciamento</span>
+    </label>
+
+    <div class="canvas-wrapper">
+        <canvas id="previewCanvas" width="260" height="360"></canvas>
+    </div>
+    <div id="hoopNote" class="hoop-note"></div>
+    <div id="stitchStats" class="info">Carica un'immagine per vedere l'anteprima nel telaio</div>
 
     <button id="downloadBtn" disabled>Scarica File .PES per Brother</button>
 </div>
 
 <script>
-    const API_BASE_URL = "https://atelier-rosaria-api.onrender.com";
+    const API_BASE_URL = "https://onrender.com";
 
     const statusEl = document.getElementById("serverStatus");
     const imageInput = document.getElementById("imageInput");
     const hoopSizeEl = document.getElementById("hoopSize");
     const colorCountEl = document.getElementById("colorCount");
+    const stitchModeEl = document.getElementById("stitchMode");
+    const densityLevelEl = document.getElementById("densityLevel");
+    const underlayCheckEl = document.getElementById("underlayCheck");
     const designNameEl = document.getElementById("designName");
     const canvas = document.getElementById("previewCanvas");
     const ctx = canvas.getContext("2d");
     const downloadBtn = document.getElementById("downloadBtn");
     const statsEl = document.getElementById("stitchStats");
+    const hoopNoteEl = document.getElementById("hoopNote");
 
     let loadedImage = null;
     let generatedPayload = null;
@@ -194,8 +274,9 @@
         reader.readAsDataURL(file);
     });
 
-    hoopSizeEl.addEventListener("change", () => { if (loadedImage) processEmbroidery(); });
-    colorCountEl.addEventListener("change", () => { if (loadedImage) processEmbroidery(); });
+    [hoopSizeEl, colorCountEl, stitchModeEl, densityLevelEl, underlayCheckEl].forEach(el => {
+        el.addEventListener("change", () => { if (loadedImage) processEmbroidery(); });
+    });
 
     function rgbToHex(r, g, b) {
         return "#" + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
@@ -205,16 +286,69 @@
         return (c1.r - c2.r) ** 2 + (c1.g - c2.g) ** 2 + (c1.b - c2.b) ** 2;
     }
 
+    // Ordina i punti del contorno per vicinanza (Nearest Neighbor) per evitare salti filo lunghi
+    function sortOutlinePoints(points, maxJumpTenthsMm = 35) {
+        if (points.length <= 1) return points;
+        const visited = new Uint8Array(points.length);
+        const ordered = [];
+        let currentIdx = 0;
+        visited[0] = 1;
+        ordered.push(points[0]);
+
+        for (let step = 1; step < points.length; step++) {
+            const curr = points[currentIdx];
+            let bestIdx = -1;
+            let bestDist = Infinity;
+
+            for (let j = 0; j < points.length; j++) {
+                if (visited[j]) continue;
+                const dx = curr.x - points[j].x;
+                const dy = curr.y - points[j].y;
+                const d = dx * dx + dy * dy;
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestIdx = j;
+                }
+            }
+            if (bestIdx === -1) break;
+            visited[bestIdx] = 1;
+            ordered.push(points[bestIdx]);
+            currentIdx = bestIdx;
+        }
+        return ordered;
+    }
+
     function processEmbroidery() {
-        const maxMm = parseInt(hoopSizeEl.value, 10);
+        const [hoopW, hoopH] = hoopSizeEl.value.split("x").map(Number);
         const numColors = parseInt(colorCountEl.value, 10);
+        const stitchMode = stitchModeEl.value;
+        const density = densityLevelEl.value;
+        const useUnderlay = underlayCheckEl.checked && (stitchMode !== "outline");
 
-        const stepX_mm = 2.4;
-        const stepY_mm = 0.8;
+        // 1. Controllo automatico dimensioni telaio (margine sicurezza 4 mm)
+        const safeMaxW = hoopW - 4;
+        const safeMaxH = hoopH - 4;
+        const scale = Math.min(safeMaxW / loadedImage.width, safeMaxH / loadedImage.height);
+        const widthMm = Math.max(10, Math.round(loadedImage.width * scale));
+        const heightMm = Math.max(10, Math.round(loadedImage.height * scale));
 
-        const aspect = loadedImage.height / loadedImage.width;
-        const widthMm = maxMm;
-        const heightMm = Math.round(maxMm * aspect);
+        hoopNoteEl.style.display = "block";
+        if (heightMm >= safeMaxH - 1 && widthMm < safeMaxW - 2) {
+            hoopNoteEl.textContent = `📐 Immagine alta: adattata all'altezza del telaio (${widthMm} x ${heightMm} mm)`;
+        } else {
+            hoopNoteEl.textContent = `📐 Adattata al telaio ${hoopW}x${hoopH} mm: ${widthMm} x ${heightMm} mm`;
+        }
+
+        // 2. Parametri densità
+        let stepX_mm = 2.4;
+        let stepY_mm = 0.8;
+        if (density === "light") {
+            stepX_mm = 3.0;
+            stepY_mm = 1.2;
+        } else if (density === "dense") {
+            stepX_mm = 2.0;
+            stepY_mm = 0.55;
+        }
 
         const cols = Math.floor(widthMm / stepX_mm);
         const rows = Math.floor(heightMm / stepY_mm);
@@ -253,7 +387,7 @@
             return;
         }
 
-        // Estrae i colori reali dominanti dall'immagine (K-means rapido)
+        // Quantizzazione K-means colori reali
         let centroids = [];
         for (let i = 0; i < numColors; i++) {
             const sample = validPixels[Math.floor((i / numColors) * validPixels.length)];
@@ -289,44 +423,104 @@
         }
 
         const paletteHex = centroids.map(c => rgbToHex(c.r, c.g, c.b));
+        const colorGrid = new Int16Array(rows * cols).fill(-1);
+
+        for (let i = 0; i < rawPixels.length; i++) {
+            const px = rawPixels[i];
+            if (!px) continue;
+            let bestIdx = 0;
+            let bestDist = Infinity;
+            for (let c = 0; c < numColors; c++) {
+                const d = colorDistSq(px, centroids[c]);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestIdx = c;
+                }
+            }
+            colorGrid[i] = bestIdx;
+        }
+
         const stitchesByColor = Array.from({ length: numColors }, () => []);
 
-        for (let y = 0; y < rows; y++) {
-            const leftToRight = (y % 2 === 0);
-            for (let i = 0; i < cols; i++) {
-                const x = leftToRight ? i : (cols - 1 - i);
-                const px = rawPixels[y * cols + x];
-                if (!px) continue;
+        // 3A. SOTTOPUNTO (Underlay a griglia larga per stabilizzare il tessuto)
+        if (useUnderlay) {
+            for (let y = 0; y < rows; y += 3) {
+                const leftToRight = ((y / 3) % 2 === 0);
+                for (let i = 0; i < cols; i += 2) {
+                    const x = leftToRight ? i : (cols - 1 - i);
+                    const cIdx = colorGrid[y * cols + x];
+                    if (cIdx === -1) continue;
+                    stitchesByColor[cIdx].push({
+                        x: Math.round(x * stepX_mm * 10),
+                        y: Math.round(y * stepY_mm * 10),
+                        color_index: cIdx
+                    });
+                }
+            }
+        }
 
-                let bestIdx = 0;
-                let bestDist = Infinity;
-                for (let c = 0; c < numColors; c++) {
-                    const d = colorDistSq(px, centroids[c]);
-                    if (d < bestDist) {
-                        bestDist = d;
-                        bestIdx = c;
+        // 3B. RIEMPIMENTO PRINCIPALE (Tatami)
+        if (stitchMode === "fill" || stitchMode === "both") {
+            for (let y = 0; y < rows; y++) {
+                const leftToRight = (y % 2 === 0);
+                for (let i = 0; i < cols; i++) {
+                    const x = leftToRight ? i : (cols - 1 - i);
+                    const cIdx = colorGrid[y * cols + x];
+                    if (cIdx === -1) continue;
+                    stitchesByColor[cIdx].push({
+                        x: Math.round(x * stepX_mm * 10),
+                        y: Math.round(y * stepY_mm * 10),
+                        color_index: cIdx
+                    });
+                }
+            }
+        }
+
+        // 3C. CONTORNO (Punto Filza / Running Stitch sui bordi)
+        if (stitchMode === "outline" || stitchMode === "both") {
+            const outlineRawByColor = Array.from({ length: numColors }, () => []);
+            for (let y = 0; y < rows; y++) {
+                for (let x = 0; x < cols; x++) {
+                    const cIdx = colorGrid[y * cols + x];
+                    if (cIdx === -1) continue;
+
+                    // Controlla se è un pixel di bordo (adiacente allo sfondo o a un altro colore)
+                    const top = y > 0 ? colorGrid[(y - 1) * cols + x] : -1;
+                    const bottom = y < rows - 1 ? colorGrid[(y + 1) * cols + x] : -1;
+                    const left = x > 0 ? colorGrid[y * cols + (x - 1)] : -1;
+                    const right = x < cols - 1 ? colorGrid[y * cols + (x + 1)] : -1;
+
+                    if (top !== cIdx || bottom !== cIdx || left !== cIdx || right !== cIdx) {
+                        outlineRawByColor[cIdx].push({
+                            x: Math.round(x * stepX_mm * 10),
+                            y: Math.round(y * stepY_mm * 10),
+                            color_index: cIdx
+                        });
                     }
                 }
-
-                stitchesByColor[bestIdx].push({
-                    x: Math.round(x * stepX_mm * 10),
-                    y: Math.round(y * stepY_mm * 10),
-                    color_index: bestIdx
-                });
+            }
+            for (let c = 0; c < numColors; c++) {
+                const sortedOutline = sortOutlinePoints(outlineRawByColor[c]);
+                stitchesByColor[c].push(...sortedOutline);
             }
         }
 
         const finalStitches = stitchesByColor.flat();
 
-        canvas.width = cols * 4;
-        canvas.height = rows * 4;
+        // Anteprima centrata nel telaio Brother (2 px = 1 mm)
+        const pxPerMm = 2;
+        canvas.width = hoopW * pxPerMm;
+        canvas.height = hoopH * pxPerMm;
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        const offsetX = ((hoopW - widthMm) / 2) * pxPerMm;
+        const offsetY = ((hoopH - heightMm) / 2) * pxPerMm;
 
         finalStitches.forEach(st => {
             ctx.fillStyle = paletteHex[st.color_index];
-            const px = (st.x / 10 / widthMm) * canvas.width;
-            const py = (st.y / 10 / heightMm) * canvas.height;
-            ctx.fillRect(px, py, 3, 2);
+            const px = offsetX + (st.x / 10) * pxPerMm;
+            const py = offsetY + (st.y / 10) * pxPerMm;
+            ctx.fillRect(px, py, 2.5, 2.5);
         });
 
         generatedPayload = {
@@ -335,7 +529,7 @@
             stitches: finalStitches
         };
 
-        statsEl.textContent = `Dimensioni: ${widthMm}x${heightMm} mm | Punti totali: ${finalStitches.length}`;
+        statsEl.textContent = `Ricamo: ${widthMm}x${heightMm} mm (Telaio ${hoopW}x${hoopH}) | Punti: ${finalStitches.length}`;
         downloadBtn.disabled = finalStitches.length === 0;
     }
 
