@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Atelier Rosaria - Creatore Ricami .PES</title>
+    <style>
+        :root {
+            --primary: #8e44ad;
+            --primary-dark: #732d91;
+            --bg: #fdfbfd;
+            --card: #ffffff;
+            --text: #2c3e50;
+        }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+        .container {
+            width: 100%;
+            max-width: 480px;
+            background: var(--card);
+            padding: 20px;
+            border-radius: 16px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+            box-sizing: border-box;
+        }
+        h1 {
+            color: var(--primary);
+            font-size: 1.6rem;
+            text-align: center;
+            margin-top: 0;
+            margin-bottom: 12px;
+        }
+        .status-badge {
+            display: block;
+            font-size: 0.85rem;
+            padding: 6px 10px;
+            border-radius: 20px;
+            background: #f1c40f33;
+            color: #9a7d0a;
+            margin-bottom: 16px;
+            width: 100%;
+            text-align: center;
+            box-sizing: border-box;
+            font-weight: 500;
+        }
+        .status-online {
+            background: #2ecc7133;
+            color: #1e8449;
+        }
+        .control-group {
+            margin-bottom: 14px;
+        }
+        label {
+            display: block;
+            font-weight: 600;
+            margin-bottom: 6px;
+            font-size: 0.95rem;
+        }
+        input[type="file"], select, input[type="text"] {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #dcdde1;
+            border-radius: 10px;
+            font-size: 1rem;
+            box-sizing: border-box;
+            background: #fff;
+        }
+        canvas {
+            width: 100%;
+            height: auto;
+            border: 1px dashed #bdc3c7;
+            border-radius: 10px;
+            margin-top: 8px;
+            background: #fafafa;
+        }
+        button {
+            width: 100%;
+            padding: 16px;
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 12px;
+            transition: background 0.2s;
+        }
+        button:disabled {
+            background-color: #bdc3c7;
+            cursor: not-allowed;
+        }
+        button:active:not(:disabled) {
+            background-color: var(--primary-dark);
+        }
+        .info {
+            font-size: 0.85rem;
+            color: #7f8c8d;
+            text-align: center;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>🧵 Atelier Rosaria</h1>
+    <div id="serverStatus" class="status-badge">⏳ Risveglio motore ricamo in corso...</div>
+
+    <div class="control-group">
+        <label for="designName">Nome del disegno</label>
+        <input type="text" id="designName" value="Ricamo_Rosaria" placeholder="Es. Fiore_Centrino">
+    </div>
+
+    <div class="control-group">
+        <label for="imageInput">1. Scegli foto o disegno</label>
+        <input type="file" id="imageInput" accept="image/*">
+    </div>
+
+    <div class="control-group">
+        <label for="hoopSize">2. Larghezza massima (Telaio Brother V3)</label>
+        <select id="hoopSize">
+            <option value="100">10 cm (Telaio 100x100 mm)</option>
+            <option value="130" selected>13 cm (Telaio 130x180 mm)</option>
+            <option value="180">18 cm (Telaio grande 180x300 mm)</option>
+        </select>
+    </div>
+
+    <div class="control-group">
+        <label for="colorCount">3. Numero di fili (Colori)</label>
+        <select id="colorCount">
+            <option value="1">1 Colore (Monocromatico)</option>
+            <option value="3" selected>3 Colori</option>
+            <option value="5">5 Colori</option>
+            <option value="8">8 Colori</option>
+        </select>
+    </div>
+
+    <canvas id="previewCanvas" width="300" height="300"></canvas>
+    <div id="stitchStats" class="info">Carica un'immagine per vedere l'anteprima</div>
+
+    <button id="downloadBtn" disabled>Scarica File .PES per Brother</button>
+</div>
+
+<script>
+    const API_BASE_URL = "https://atelier-rosaria-api.onrender.com";
+
+    const statusEl = document.getElementById("serverStatus");
+    const imageInput = document.getElementById("imageInput");
+    const hoopSizeEl = document.getElementById("hoopSize");
+    const colorCountEl = document.getElementById("colorCount");
+    const designNameEl = document.getElementById("designName");
+    const canvas = document.getElementById("previewCanvas");
+    const ctx = canvas.getContext("2d");
+    const downloadBtn = document.getElementById("downloadBtn");
+    const statsEl = document.getElementById("stitchStats");
+
+    let loadedImage = null;
+    let generatedPayload = null;
+
+    async function wakeUpServer() {
+        try {
+            const res = await fetch(`${API_BASE_URL}/`);
+            if (res.ok) {
+                statusEl.textContent = "✅ Motore .PES pronto";
+                statusEl.classList.add("status-online");
+            }
+        } catch (e) {
+            statusEl.textContent = "⚠️ Motore in avvio (attendi 30 sec al primo invio)";
+        }
+    }
+    wakeUpServer();
+
+    imageInput.addEventListener("change", (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (event) => {
+            const img = new Image();
+            img.onload = () => {
+                loadedImage = img;
+                processEmbroidery();
+            };
+            img.src = event.target.result;
+        };
+        reader.readAsDataURL(file);
+    });
+
+    hoopSizeEl.addEventListener("change", () => { if (loadedImage) processEmbroidery(); });
+    colorCountEl.addEventListener("change", () => { if (loadedImage) processEmbroidery(); });
+
+    function rgbToHex(r, g, b) {
+        return "#" + [r, g, b].map(v => Math.round(v).toString(16).padStart(2, "0")).join("");
+    }
+
+    function colorDistSq(c1, c2) {
+        return (c1.r - c2.r) ** 2 + (c1.g - c2.g) ** 2 + (c1.b - c2.b) ** 2;
+    }
+
+    function processEmbroidery() {
+        const maxMm = parseInt(hoopSizeEl.value, 10);
+        const numColors = parseInt(colorCountEl.value, 10);
+
+        const stepX_mm = 2.4;
+        const stepY_mm = 0.8;
+
+        const aspect = loadedImage.height / loadedImage.width;
+        const widthMm = maxMm;
+        const heightMm = Math.round(maxMm * aspect);
+
+        const cols = Math.floor(widthMm / stepX_mm);
+        const rows = Math.floor(heightMm / stepY_mm);
+
+        const offCanvas = document.createElement("canvas");
+        offCanvas.width = cols;
+        offCanvas.height = rows;
+        const offCtx = offCanvas.getContext("2d");
+        offCtx.drawImage(loadedImage, 0, 0, cols, rows);
+        const imgData = offCtx.getImageData(0, 0, cols, rows).data;
+
+        const rawPixels = [];
+        const validPixels = [];
+
+        for (let y = 0; y < rows; y++) {
+            for (let x = 0; x < cols; x++) {
+                const idx = (y * cols + x) * 4;
+                const r = imgData[idx];
+                const g = imgData[idx + 1];
+                const b = imgData[idx + 2];
+                const a = imgData[idx + 3];
+
+                if (a < 128 || (r > 242 && g > 242 && b > 242)) {
+                    rawPixels.push(null);
+                } else {
+                    const p = { r, g, b };
+                    rawPixels.push(p);
+                    validPixels.push(p);
+                }
+            }
+        }
+
+        if (validPixels.length === 0) {
+            statsEl.textContent = "Immagine troppo chiara o vuota.";
+            downloadBtn.disabled = true;
+            return;
+        }
+
+        // Estrae i colori reali dominanti dall'immagine (K-means rapido)
+        let centroids = [];
+        for (let i = 0; i < numColors; i++) {
+            const sample = validPixels[Math.floor((i / numColors) * validPixels.length)];
+            centroids.push({ ...sample });
+        }
+
+        for (let iter = 0; iter < 6; iter++) {
+            const sums = Array.from({ length: numColors }, () => ({ r: 0, g: 0, b: 0, count: 0 }));
+            for (const p of validPixels) {
+                let bestIdx = 0;
+                let bestDist = Infinity;
+                for (let c = 0; c < numColors; c++) {
+                    const d = colorDistSq(p, centroids[c]);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestIdx = c;
+                    }
+                }
+                sums[bestIdx].r += p.r;
+                sums[bestIdx].g += p.g;
+                sums[bestIdx].b += p.b;
+                sums[bestIdx].count++;
+            }
+            for (let c = 0; c < numColors; c++) {
+                if (sums[c].count > 0) {
+                    centroids[c] = {
+                        r: sums[c].r / sums[c].count,
+                        g: sums[c].g / sums[c].count,
+                        b: sums[c].b / sums[c].count
+                    };
+                }
+            }
+        }
+
+        const paletteHex = centroids.map(c => rgbToHex(c.r, c.g, c.b));
+        const stitchesByColor = Array.from({ length: numColors }, () => []);
+
+        for (let y = 0; y < rows; y++) {
+            const leftToRight = (y % 2 === 0);
+            for (let i = 0; i < cols; i++) {
+                const x = leftToRight ? i : (cols - 1 - i);
+                const px = rawPixels[y * cols + x];
+                if (!px) continue;
+
+                let bestIdx = 0;
+                let bestDist = Infinity;
+                for (let c = 0; c < numColors; c++) {
+                    const d = colorDistSq(px, centroids[c]);
+                    if (d < bestDist) {
+                        bestDist = d;
+                        bestIdx = c;
+                    }
+                }
+
+                stitchesByColor[bestIdx].push({
+                    x: Math.round(x * stepX_mm * 10),
+                    y: Math.round(y * stepY_mm * 10),
+                    color_index: bestIdx
+                });
+            }
+        }
+
+        const finalStitches = stitchesByColor.flat();
+
+        canvas.width = cols * 4;
+        canvas.height = rows * 4;
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        finalStitches.forEach(st => {
+            ctx.fillStyle = paletteHex[st.color_index];
+            const px = (st.x / 10 / widthMm) * canvas.width;
+            const py = (st.y / 10 / heightMm) * canvas.height;
+            ctx.fillRect(px, py, 3, 2);
+        });
+
+        generatedPayload = {
+            filename: designNameEl.value || "ricamo_rosaria",
+            colors: paletteHex,
+            stitches: finalStitches
+        };
+
+        statsEl.textContent = `Dimensioni: ${widthMm}x${heightMm} mm | Punti totali: ${finalStitches.length}`;
+        downloadBtn.disabled = finalStitches.length === 0;
+    }
+
+    downloadBtn.addEventListener("click", async () => {
+        if (!generatedPayload) return;
+        downloadBtn.disabled = true;
+        downloadBtn.textContent = "⏳ Generazione .PES in corso...";
+
+        try {
+            const response = await fetch(`${API_BASE_URL}/generate-pes`, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(generatedPayload)
+            });
+
+            if (!response.ok) throw new Error("Errore server");
+
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            const safeName = (designNameEl.value || "ricamo_rosaria").replace(/[^a-zA-Z0-9_-]/g, "_");
+            a.download = `${safeName}.pes`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
+
+            downloadBtn.textContent = "✅ Scaricato! Crea un altro";
+        } catch (err) {
+            alert("Connessione al server in corso: se era in pausa, attendi 15 secondi e riprova.");
+            downloadBtn.textContent = "Riprova Scaricamento .PES";
+        } finally {
+            downloadBtn.disabled = false;
+        }
+    });
+</script>
+
+</body>
+</html>
