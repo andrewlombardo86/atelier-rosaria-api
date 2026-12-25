@@ -227,8 +227,7 @@
 </div>
 
 <script>
-    const API_BASE_URL = "https://atelier-rosaria-api." + "onrender.com";
-
+    const API_BASE_URL = ["https://", "atelier-rosaria-api", ".", "onrender", ".", "com"].join("");
     const statusEl = document.getElementById("serverStatus");
     const imageInput = document.getElementById("imageInput");
     const hoopSizeEl = document.getElementById("hoopSize");
