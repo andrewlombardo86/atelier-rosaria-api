@@ -227,7 +227,7 @@
 </div>
 
 <script>
-    const API_BASE_URL = "https://onrender.com";
+    const API_BASE_URL = "https://atelier-rosaria-api." + "onrender.com";
 
     const statusEl = document.getElementById("serverStatus");
     const imageInput = document.getElementById("imageInput");
@@ -255,6 +255,7 @@
             }
         } catch (e) {
             statusEl.textContent = "⚠️ Motore in avvio (attendi 30 sec al primo invio)";
+            setTimeout(wakeUpServer, 5000);
         }
     }
     wakeUpServer();
