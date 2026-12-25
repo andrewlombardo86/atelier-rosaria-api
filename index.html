@@ -286,7 +286,6 @@
         return (c1.r - c2.r) ** 2 + (c1.g - c2.g) ** 2 + (c1.b - c2.b) ** 2;
     }
 
-    // Ordina i punti del contorno per vicinanza (Nearest Neighbor) per evitare salti filo lunghi
     function sortOutlinePoints(points) {
         if (points.length <= 1) return points;
         const visited = new Uint8Array(points.length);
@@ -325,7 +324,6 @@
         const density = densityLevelEl.value;
         const useUnderlay = underlayCheckEl.checked && (stitchMode !== "outline");
 
-        // 1. Controllo automatico dimensioni telaio (margine sicurezza 4 mm)
         const safeMaxW = hoopW - 4;
         const safeMaxH = hoopH - 4;
         const scale = Math.min(safeMaxW / loadedImage.width, safeMaxH / loadedImage.height);
@@ -339,7 +337,6 @@
             hoopNoteEl.textContent = `📐 Adattata al telaio ${hoopW}x${hoopH} mm: ${widthMm} x ${heightMm} mm`;
         }
 
-        // 2. Parametri densità
         let stepX_mm = 2.4;
         let stepY_mm = 0.8;
         if (density === "light") {
@@ -387,7 +384,6 @@
             return;
         }
 
-        // Quantizzazione K-means colori reali
         let centroids = [];
         for (let i = 0; i < numColors; i++) {
             const sample = validPixels[Math.floor((i / numColors) * validPixels.length)];
@@ -442,7 +438,6 @@
 
         const stitchesByColor = Array.from({ length: numColors }, () => []);
 
-        // 3A. SOTTOPUNTO (Underlay a griglia larga per stabilizzare il tessuto)
         if (useUnderlay) {
             for (let y = 0; y < rows; y += 3) {
                 const leftToRight = ((y / 3) % 2 === 0);
@@ -459,7 +454,6 @@
             }
         }
 
-        // 3B. RIEMPIMENTO PRINCIPALE (Tatami)
         if (stitchMode === "fill" || stitchMode === "both") {
             for (let y = 0; y < rows; y++) {
                 const leftToRight = (y % 2 === 0);
@@ -476,7 +470,6 @@
             }
         }
 
-        // 3C. CONTORNO (Punto Filza / Running Stitch sui bordi)
         if (stitchMode === "outline" || stitchMode === "both") {
             const outlineRawByColor = Array.from({ length: numColors }, () => []);
             for (let y = 0; y < rows; y++) {
@@ -506,7 +499,6 @@
 
         const finalStitches = stitchesByColor.flat();
 
-        // Anteprima centrata nel telaio Brother (2 px = 1 mm)
         const pxPerMm = 2;
         canvas.width = hoopW * pxPerMm;
         canvas.height = hoopH * pxPerMm;
