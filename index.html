@@ -287,7 +287,7 @@
     }
 
     // Ordina i punti del contorno per vicinanza (Nearest Neighbor) per evitare salti filo lunghi
-    function sortOutlinePoints(points, maxJumpTenthsMm = 35) {
+    function sortOutlinePoints(points) {
         if (points.length <= 1) return points;
         const visited = new Uint8Array(points.length);
         const ordered = [];
@@ -484,7 +484,6 @@
                     const cIdx = colorGrid[y * cols + x];
                     if (cIdx === -1) continue;
 
-                    // Controlla se è un pixel di bordo (adiacente allo sfondo o a un altro colore)
                     const top = y > 0 ? colorGrid[(y - 1) * cols + x] : -1;
                     const bottom = y < rows - 1 ? colorGrid[(y + 1) * cols + x] : -1;
                     const left = x > 0 ? colorGrid[y * cols + (x - 1)] : -1;
